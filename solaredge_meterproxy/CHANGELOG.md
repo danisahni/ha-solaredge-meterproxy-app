@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- pymodbus 3.16 (was 3.4.1). Its server API changed: the app now keeps the
+  register image itself, and uses its own RTU framing for shared buses -
+  pymodbus' own framing drops a request that follows another device's response
+  in the same read, which the inverter would report as a meter fault
+
 ## 0.2.0
 
 - Ready-made images (ghcr.io): installs and updates no longer build the app on
