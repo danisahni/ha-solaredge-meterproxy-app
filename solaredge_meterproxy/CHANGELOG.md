@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Ready-made images (ghcr.io): installs and updates no longer build the app on
+  your device – faster and independent of package mirrors
+- New status `idle`: sources without data whose last reading was ~0 W (e.g. a
+  micro inverter asleep at night) are no longer reported as a fault; such a
+  sleeping source no longer turns another producing source's meter `partial`
+- The API token is shortened in the log (full token with log level `debug`)
+- Icon and logo
+
 ## 0.1.0
 
 First public release. Complete rework of the former MQTT-based local add-on.

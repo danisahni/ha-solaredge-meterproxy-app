@@ -2,7 +2,7 @@
 
 All endpoints except ``/api/health`` need ``Authorization: Bearer <token>``;
 the token is created on first start and handed to Home Assistant through
-Supervisor discovery (it is also printed in the app log for manual setup).
+Supervisor discovery (with log level debug it is printed in the app log for manual setup).
 
   GET  /api/health   liveness (Supervisor watchdog)
   GET  /api/info     version, configuration revision, available serial ports

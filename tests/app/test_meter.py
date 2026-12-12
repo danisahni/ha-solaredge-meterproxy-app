@@ -165,6 +165,26 @@ def test_unavailable_source_counts_zero_power_other_keeps_running():
     assert v.power_w == 0 and m.compute_status(NOW + 310, 400) == "source_unavailable"
 
 
+def test_idle_when_sources_sleep_after_low_power():
+    m = make(ent("a"), ent("b"))
+    m.slave.stats.last_poll = NOW
+    m.aggregate({"a": {"power": st(3)}, "b": {"power": st(0)}}, NOW)
+    assert m.compute_status(NOW, 300) == "ok"
+    # dusk: both stop reporting after ~0 W -> idle (night), not a fault
+    m.aggregate({"a": {"power": st("unavailable")}, "b": {"power": st(0)}}, NOW + 400)
+    m.slave.stats.last_poll = NOW + 400
+    assert m.compute_status(NOW + 400, 300) == "idle"
+    assert m.status(NOW + 400, 300)["sources"]["a"]["idle"] is True
+    # idle survives a restart (last power is persisted)
+    m2 = make(ent("a"), ent("b"), source_states={s.id: s.state() for s in m.sources})
+    m2.slave.stats.last_poll = NOW + 401
+    assert m2.compute_status(NOW + 401, 300) == "idle"
+    # one source asleep at ~0 W, the other producing -> ok, not partial
+    m.aggregate({"a": {"power": st("unavailable")}, "b": {"power": st(250, now=NOW + 402)}}, NOW + 402)
+    m.slave.stats.last_poll = NOW + 402
+    assert m.compute_status(NOW + 402, 300) == "ok"
+
+
 def test_status_contains_sources():
     m = make(ent("a"))
     m.aggregate({"a": {"power": st(300), "energy": st(1, "kWh")}}, NOW)

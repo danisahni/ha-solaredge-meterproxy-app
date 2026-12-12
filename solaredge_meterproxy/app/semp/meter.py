@@ -31,6 +31,8 @@ class Source:
             initial_energy_kwh=float(state.get("energy", 0.0)),
             invert_power=bool(cfg.get("invert_power")),
         )
+        if state.get("last_power") is not None:
+            self.tracker.last_power_w = float(state["last_power"])
         for n, e in (state.get("phases") or {}).items():
             if int(n) in self.tracker.values.per_phase:
                 self.tracker.values.per_phase[int(n)].energy_kwh = float(e)
@@ -49,7 +51,7 @@ class Source:
 
     def state(self) -> dict:
         v = self.tracker.values
-        return {"fp": self.fp, "energy": v.energy_kwh,
+        return {"fp": self.fp, "energy": v.energy_kwh, "last_power": self.tracker.last_power_w,
                 "phases": {str(n): v.per_phase[n].energy_kwh for n in self.phases},
                 "counted": {str(n): e for n, e in self.counted.items()} if self.counted is not None else None}
 
@@ -57,7 +59,7 @@ class Source:
         v = self.tracker.values
         age = self.tracker.data_age(now)
         out = {"name": self.name, "type": self.type, "phase": self.cfg["phase"],
-               "fresh": self.tracker.fresh and self.tracker.available,
+               "fresh": self.tracker.fresh and self.tracker.available, "idle": self.tracker.idle,
                "power_w": round(v.power_w, 1), "energy_kwh": round(v.energy_kwh, 3),
                "data_age_s": round(age, 1) if age is not None else None}
         if self.feed is not None:
@@ -211,9 +213,11 @@ class Meter:
         if last is None or now - last > (poll_timeout or 300):
             return "no_poll"
         fresh = [s.tracker.fresh and s.tracker.available for s in self.sources]
+        # sources without data whose last reading was ~0 W are asleep (night), not broken
+        missing = [s for s, f in zip(self.sources, fresh, strict=True) if not f and not s.tracker.idle]
         if not any(fresh):
-            return "source_unavailable"
-        if not all(fresh):
+            return "source_unavailable" if missing or not self.sources else "idle"
+        if missing:
             return "partial"
         return "ok"
 

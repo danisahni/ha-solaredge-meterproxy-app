@@ -50,9 +50,17 @@ The app exposes a small token-protected HTTP API on port 8099 (internal
 network only): `GET /api/health`, `/api/info`, `/api/config`, `/api/status`,
 `PUT /api/config`.
 
-Release: bump the version in `solaredge_meterproxy/config.yaml` and
-`solaredge_meterproxy/app/semp/__init__.py` (a test checks they match), add a
-`CHANGELOG.md` entry, commit, tag `vX.Y.Z`, create a GitHub release.
+Release: Home Assistant offers an update as soon as `main` has a new version
+in `config.yaml`, and then pulls the ready-made image from ghcr.io – so the
+image must exist first:
+
+1. On a branch: bump the version in `solaredge_meterproxy/config.yaml` and
+   `solaredge_meterproxy/app/semp/__init__.py` (a test checks they match), add a
+   `CHANGELOG.md` entry, push.
+2. Run the *Publish images* workflow on that branch (Actions → Publish images →
+   Run workflow). The packages on ghcr.io must be public (once, in the package
+   settings).
+3. Merge into `main`, tag `vX.Y.Z`, create a GitHub release.
 
 ## Disclaimer
 

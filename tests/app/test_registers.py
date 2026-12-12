@@ -105,3 +105,10 @@ def test_addon_config_is_supervisor_compatible():
     # discovery service name == integration domain (danisahni/ha-solaredge-meterproxy)
     assert cfg["discovery"] == ["solaredge_meterproxy"]
     assert cfg["version"] == __version__
+
+
+def test_token_is_masked_in_logs():
+    from semp.main import mask
+
+    assert mask("abcdefghijklmnopqrstuvwxyz") == "abcd…wxyz"
+    assert mask("short") == "…"

@@ -33,8 +33,9 @@ with its last configuration even if Home Assistant or the integration is down.
    Marketplace (repository `danisahni/ha-solaredge-meterproxy`) → restart
    Home Assistant.
 3. *Settings → Devices & services*: **SolarEdge MeterProxy** shows up under
-   *Discovered* → *Add*. (Manual setup: host `local-solaredge-meterproxy`,
-   port `8099`, token from this app's log.)
+   *Discovered* → *Add*. (Manual setup: host and port from the app log line
+   *Announced to Home Assistant as …*, e.g. `c5839d9f-solaredge-meterproxy`
+   and `8099`; for the token set this app's log level to `debug` and restart it.)
 
 ## 2. Add meters
 
@@ -128,7 +129,7 @@ enabled on this app's info page.
 
 | Entity | Content |
 |---|---|
-| Status | `ok`, `partial` (some sources without data), `source_unavailable`, `no_poll`; attributes: port, device ID, per-phase values, per-source power/age, requests seen on the bus per device ID |
+| Status | `ok`, `partial` (some sources without data), `idle` (no data, last reading ~0 W – e.g. micro inverter asleep at night), `source_unavailable`, `no_poll`; attributes: port, device ID, per-phase values, per-source power/age, requests seen on the bus per device ID |
 | Reported power / energy | What the inverter reads from this meter |
 | Last inverter poll, Polls | When / how often the inverter read the meter |
 | Inverter polling | On while the inverter reads the meter (good for notifications) |

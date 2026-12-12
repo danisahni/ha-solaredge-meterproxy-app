@@ -54,6 +54,11 @@ def load_token(path: Path) -> str:
     return token
 
 
+def mask(token: str) -> str:
+    """Enough of the token to compare it, too little to use it (logs end up in bug reports)."""
+    return f"{token[:4]}…{token[-4:]}" if len(token) > 12 else "…"
+
+
 async def announce(ha: HaClient, token: str, stop: asyncio.Event) -> None:
     """Tell Home Assistant about us (Supervisor discovery) -> "New device found"."""
     delay = 5.0
@@ -92,7 +97,9 @@ async def run(opts: dict) -> int:
     runner = web.AppRunner(create_app(engine, token), access_log=None)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", API_PORT).start()
-    _LOG.info("API on port %d. Token for manual setup of the integration: %s", API_PORT, token)
+    _LOG.info("API on port %d. Token for manual setup of the integration: %s "
+              "(full token with log level debug)", API_PORT, mask(token))
+    _LOG.debug("API token: %s", token)
     announcer = asyncio.create_task(announce(ha, token, engine.stop)) if supervisor_token else None
 
     code = await engine.run()

@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /solaredge_meterproxy/app
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /solaredge_meterproxy
+    schedule:
+      interval: weekly

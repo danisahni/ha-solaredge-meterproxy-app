@@ -146,6 +146,7 @@ class SourceTracker:
     """
 
     MAX_INTEGRATION_GAP = 60.0  # s; longer gaps (outage, restart) are not integrated
+    IDLE_POWER_W = 10.0  # last power at or below this before the source went quiet = idle (night), not a fault
 
     def __init__(self, entities: dict[str, str | None], phases: tuple[int, ...] | int,
                  stale_timeout: float, initial_energy_kwh: float = 0.0, invert_power: bool = False,
@@ -158,6 +159,7 @@ class SourceTracker:
         self.last_fresh: float | None = None  # source report time of last valid power
         self.fresh = False
         self.available = True  # False while the source reports "unavailable" (e.g. asleep at night)
+        self.last_power_w: float | None = None  # last valid power reading (persisted)
         self._warned_decrease = 0.0
         self.invert_power = invert_power
         # no energy counter configured -> integrate power over time. None = decide on
@@ -177,6 +179,12 @@ class SourceTracker:
             return True
         integrate = self.integrate_energy if self.integrate_energy is not None else True
         return bool(integrate) and self.last_fresh is not None
+
+    @property
+    def idle(self) -> bool:
+        """No current data, but the last reading was (almost) no production: asleep, not broken."""
+        return (not (self.fresh and self.available) and self.last_power_w is not None
+                and self.last_power_w <= self.IDLE_POWER_W)
 
     def data_age(self, now: float | None = None) -> float | None:
         if self.last_fresh is None:
@@ -255,6 +263,7 @@ class SourceTracker:
             for n, p in self._split(total, per, phases).items():
                 v.per_phase[n].power_w = p
             v.power_w = total
+            self.last_power_w = total
 
         # ---- voltage / frequency / power factor: keep last valid value
         u_all = val("voltage")

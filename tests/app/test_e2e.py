@@ -242,6 +242,7 @@ async def test_exits_when_inverter_stops_polling(tmp_path, fake_ha):
     assert json.loads((tmp_path / "state.json").read_text())["no_poll_restarts"] == {port: 1}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="needs /dev/null as a serial port")
 def test_no_poll_restarts_are_limited(tmp_path):
     cfg = meters_cfg("/dev/null")
     cfg["settings"]["poll_timeout"] = 10
