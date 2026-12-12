@@ -19,9 +19,9 @@ usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 [ $# -eq 1 ] || usage 1
 case "$1" in -h|--help) usage ;; esac
 
-container=$(docker ps --format '{{.Names}}' | grep -E '^addon_[0-9a-f]+_solaredge_meterproxy$' | head -n 1 || true)
+container=$(docker ps --format '{{.Names}}' | grep -E '^(app|addon)_[0-9a-f]+_solaredge_meterproxy$' | head -n 1 || true)
 [ -n "$container" ] || { echo "SolarEdge MeterProxy app is not running" >&2; exit 1; }
-slug=${container#addon_}
+slug=${container#*_}   # app_<slug> (addon_<slug> before HA 2026.x)
 installed=$(docker inspect -f '{{.Config.Image}}' "$container")   # ghcr.io/...:<installed version>
 case "$installed" in ghcr.io/*:*) ;; *) echo "Unexpected image $installed" >&2; exit 1 ;; esac
 repo=${installed%:*}
@@ -37,4 +37,4 @@ fi
 
 ha apps restart "$slug" >/dev/null 2>&1 || ha addons restart "$slug"
 sleep 8
-docker logs "addon_$slug" 2>&1 | grep "Starting ha-solaredge-meterproxy" | tail -n 1
+docker logs "$container" 2>&1 | grep "Starting ha-solaredge-meterproxy" | tail -n 1
