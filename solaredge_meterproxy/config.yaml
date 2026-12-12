@@ -1,5 +1,5 @@
 name: SolarEdge MeterProxy
-version: "0.2.0"
+version: "0.2.1"
 slug: solaredge_meterproxy
 description: Third-party PV inverters as revenue meters for SolarEdge (WattNode emulation over RS485)
 url: https://github.com/danisahni/ha-solaredge-meterproxy-app

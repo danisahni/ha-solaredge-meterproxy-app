@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - pymodbus 3.16 (was 3.4.1). Its server API changed: the app now keeps the
   register image itself, and uses its own RTU framing for shared buses -
