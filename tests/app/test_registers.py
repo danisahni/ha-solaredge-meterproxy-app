@@ -1,14 +1,41 @@
 """The register image must be bit-identical to the original semp-rtu.py output."""
 
 import pytest
-from pymodbus.constants import Endian
-from pymodbus.payload import BinaryPayloadBuilder
+from pymodbus.client.mixin import ModbusClientMixin
 
 from semp import registers as R
 
+_T = ModbusClientMixin.DATATYPE
+
+
+class _Builder:
+    """Reference encoding from pymodbus: big-endian words, low word first.
+
+    (Same result as the former ``BinaryPayloadBuilder(byteorder=Big,
+    wordorder=Little)`` the original semp-rtu.py used.)
+    """
+
+    def __init__(self):
+        self.regs: list[int] = []
+
+    def _add(self, value, data_type):
+        self.regs += ModbusClientMixin.convert_to_registers(value, data_type, word_order="little")
+
+    def add_32bit_float(self, value):
+        self._add(float(value), _T.FLOAT32)
+
+    def add_32bit_int(self, value):
+        self._add(int(value), _T.INT32)
+
+    def add_16bit_int(self, value):
+        self._add(int(value), _T.INT16)
+
+    def to_registers(self):
+        return self.regs
+
 
 def _builder():
-    return BinaryPayloadBuilder(byteorder=Endian.Big, wordorder=Endian.Little)
+    return _Builder()
 
 
 @pytest.mark.parametrize("value", [0.0, 1.5, -812.25, 400.338, 230.1, 1e6])
