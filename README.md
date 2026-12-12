@@ -46,6 +46,10 @@ pytest                      # incl. end-to-end over a pseudo-terminal
 ruff check .
 ```
 
+The end-to-end tests send real RTU traffic over pseudo-terminals and are
+skipped on Windows. There, `sh scripts/test-linux.sh` (Git Bash, Docker) runs
+the whole suite in a Linux container.
+
 The app exposes a small token-protected HTTP API on port 8099 (internal
 network only): `GET /api/health`, `/api/info`, `/api/config`, `/api/status`,
 `PUT /api/config`.

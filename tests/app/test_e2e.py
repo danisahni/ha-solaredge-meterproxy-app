@@ -163,6 +163,27 @@ def foreign_response(slave: int, n_regs: int = 34) -> bytes:
 
 
 @needs_pty
+async def test_adapter_echo_does_not_disturb(tmp_path, fake_ha):
+    """RS485 adapters without echo suppression hand our own answer back to us.
+    The shared-bus framing skips it like any other device's response, so no
+    adapter option is needed."""
+    api, _, _ = fake_ha
+    fd, port = pty_port()
+    eng = make_engine(tmp_path, api, meters_cfg(port))
+    run = asyncio.create_task(eng.run())
+    await asyncio.sleep(1.2)
+    answered, echo = 0, b""
+    for i in range(20):
+        resp = await transact(fd, echo + read_req(3, 1000 + (i % 2) * 100, 34), timeout=0.6)
+        if resp[:3] == bytes([3, 3, 68]) and crc16(resp[:71]) == resp[71:73]:
+            answered += 1
+        echo = resp  # the adapter repeats what we sent, right before the next request
+    assert answered == 20
+    eng.stop.set()
+    assert await asyncio.wait_for(run, 10) == 0
+
+
+@needs_pty
 async def test_busy_shared_bus_never_drops_our_requests(tmp_path, fake_ha):
     """Regression: the inverter must get an answer to every request for our ID,
     also when it arrives in the same chunk as traffic of other devices
