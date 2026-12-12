@@ -2,8 +2,11 @@ name: Publish images
 
 # Builds the app images and pushes them to ghcr.io. config.yaml points to
 # them (image:), so Home Assistant pulls a ready image instead of building it.
-# Run it (workflow_dispatch) on the release branch BEFORE the new version in
-# config.yaml reaches main: Supervisor offers the update as soon as main has it.
+#
+# Release flow (README): run this workflow on the release branch, try the
+# image on a device (scripts/try-on-device.sh), then merge and tag. The tag
+# does not build again - it checks that the tested image exists, so exactly
+# the tested image is released, and moves :latest to it.
 
 on:
   workflow_dispatch:
@@ -16,6 +19,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -26,15 +30,21 @@ jobs:
             platform: linux/arm64
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-tags: true
+          fetch-depth: 0
       - name: Version and base image
         id: meta
         run: |
           echo "version=$(yq '.version' solaredge_meterproxy/config.yaml)" >> "$GITHUB_OUTPUT"
           echo "from=$(yq '.build_from.${{ matrix.arch }}' solaredge_meterproxy/build.yaml)" >> "$GITHUB_OUTPUT"
           echo "image=$(yq '.image' solaredge_meterproxy/config.yaml | sed 's/{arch}/${{ matrix.arch }}/')" >> "$GITHUB_OUTPUT"
-      - name: Tag matches config.yaml
-        if: startsWith(github.ref, 'refs/tags/')
-        run: test "${GITHUB_REF_NAME#v}" = "${{ steps.meta.outputs.version }}"
+      - name: Version not released yet
+        run: |
+          if git rev-parse -q --verify "refs/tags/v${{ steps.meta.outputs.version }}" >/dev/null; then
+            echo "::error::v${{ steps.meta.outputs.version }} is released - bump the version in config.yaml"
+            exit 1
+          fi
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -49,9 +59,7 @@ jobs:
           build-args: BUILD_FROM=${{ steps.meta.outputs.from }}
           push: true
           provenance: false
-          tags: |
-            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
-            ${{ steps.meta.outputs.image }}:latest
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
           labels: |
             io.hass.type=addon
             io.hass.arch=${{ matrix.arch }}
@@ -60,3 +68,30 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
             org.opencontainers.image.licenses=MIT
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [amd64, aarch64]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches config.yaml, image exists
+        id: meta
+        run: |
+          version=$(yq '.version' solaredge_meterproxy/config.yaml)
+          image=$(yq '.image' solaredge_meterproxy/config.yaml | sed 's/{arch}/${{ matrix.arch }}/')
+          test "${GITHUB_REF_NAME#v}" = "$version"
+          docker manifest inspect "$image:$version" >/dev/null \
+            || { echo "::error::$image:$version missing - run Publish images first"; exit 1; }
+          echo "ref=$image:$version" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+      - name: Move :latest to the released image
+        run: docker buildx imagetools create -t "${{ steps.meta.outputs.image }}:latest" "${{ steps.meta.outputs.ref }}"

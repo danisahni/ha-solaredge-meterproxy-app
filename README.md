@@ -55,16 +55,23 @@ network only): `GET /api/health`, `/api/info`, `/api/config`, `/api/status`,
 `PUT /api/config`.
 
 Release: Home Assistant offers an update as soon as `main` has a new version
-in `config.yaml`, and then pulls the ready-made image from ghcr.io – so the
-image must exist first:
+in `config.yaml`, and then pulls the ready-made image from ghcr.io. So the
+image is built first and tried on a real device before the version reaches
+`main`:
 
 1. On a branch: bump the version in `solaredge_meterproxy/config.yaml` and
    `solaredge_meterproxy/app/semp/__init__.py` (a test checks they match), add a
    `CHANGELOG.md` entry, push.
 2. Run the *Publish images* workflow on that branch (Actions → Publish images →
-   Run workflow). The packages on ghcr.io must be public (once, in the package
-   settings).
-3. Merge into `main`, tag `vX.Y.Z`, create a GitHub release.
+   Run workflow). It refuses versions that are already released; it may run
+   again after a fix.
+3. Try it on your own Home Assistant with
+   [`scripts/try-on-device.sh`](scripts/try-on-device.sh) `X.Y.Z` on the host
+   (SSH app, protection mode off) – same app and data, only the code changes;
+   `--undo` goes back. Let it run through a day with production: inverter
+   polls without gaps, no meter fault on the inverter, status `ok`/`idle`.
+4. Merge into `main`, tag `vX.Y.Z`, create a GitHub release. The tag builds
+   nothing: it checks the tested image exists and points `:latest` to it.
 
 ## Disclaimer
 
